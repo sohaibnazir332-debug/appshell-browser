@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AppShell Browser — Mini-Browser App Launcher</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+    }
+    body.dark-bg {
+      background: radial-gradient(circle at top right, #1e1b4b, #0f172a 45%, #020617 100%);
+      color: #f8fafc;
+    }
+    body.light-bg {
+      background: radial-gradient(circle at top right, #e0f2fe, #f8fafc 48%, #f1f5f9 100%);
+      color: #0f172a;
+    }
+    .glass-dark {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-color: rgba(255, 255, 255, 0.09);
+    }
+    .light-bg .glass-dark {
+      background: rgba(255, 255, 255, 0.78);
+      border-color: rgba(15, 23, 42, 0.1);
+    }
+    .card-surface {
+      background: rgba(30, 41, 59, 0.6);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .light-bg .card-surface {
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tab-active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+    .light-bg .tab-active {
+      background: rgba(14, 165, 233, 0.14);
+      border-color: rgba(14, 165, 233, 0.45);
+    }
+  </style>
+</head>
+<body class="dark-bg flex flex-col h-screen w-screen">
+
+  <!-- TOP BROWSER CHROME: TAB BAR -->
+  <header id="topChrome" class="shrink-0 glass-dark border-b z-30 select-none">
+    <div class="flex items-center gap-1.5 px-2 pt-2 pb-1.5 max-w-full">
+      <!-- Pinned Home Tab -->
+      <button id="homeTabBtn" onclick="switchTab('home')" title="Home Launcher"
+        class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold border border-transparent transition hover:bg-sky-500/10 tab-active">
+        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+        </svg>
+        <span class="hidden sm:inline">Home</span>
+      </button>
+
+      <!-- Scrollable Open Tabs -->
+      <div id="tabBar" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar px-0.5"></div>
+
+      <!-- Quick Add App (+) -->
+      <button onclick="openAppModal()" title="Add New App"
+        class="shrink-0 p-2 rounded-xl border border-transparent hover:bg-sky-500/15 text-sky-400 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        </svg>
+      </button>
+
+      <!-- Theme Toggle -->
+      <button id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light/Dark Mode"
+        class="shrink-0 p-2 rounded-xl border border-transparent hover:bg-white/10 transition text-amber-400">
+        <svg id="iconSun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+        </svg>
+        <svg id="iconMoon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- MINIMAL NAVIGATION TOOLBAR -->
+    <div class="flex items-center gap-1.5 px-2 pb-2 pt-0.5 text-xs">
+      <button onclick="switchTab('home')" title="Home" class="p-1.5 rounded-lg hover:bg-sky-500/15 transition opacity-80 hover:opacity-100">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h3v-6h6v6h3a1 1 0 001-1V10"/></svg>
+      </button>
+      <button onclick="navBack()" title="Back" class="p-1.5 rounded-lg hover:bg-sky-500/15 transition opacity-80 hover:opacity-100">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+      <button onclick="reloadActiveTab()" title="Reload App" class="p-1.5 rounded-lg hover:bg-sky-500/15 transition opacity-80 hover:opacity-100">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+      </button>
+
+      <!-- Active URL / Name Pill -->
+      <div id="addressBar" class="flex-1 min-w-0 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/15 dark:bg-white/5 border border-current/10 truncate text-[11px] sm:text-xs opacity-90">
+        <span id="addressDot" class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+        <span id="addressText" class="truncate font-medium">appshell://home</span>
+      </div>
+
+      <!-- Open External Link -->
+      <button id="openExtBtn" onclick="openExternal()" title="Open in New Browser Tab" class="p-1.5 rounded-lg hover:bg-sky-500/15 transition opacity-50 pointer-events-none">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+      </button>
+
+      <!-- Fullscreen Toggle -->
+      <button onclick="toggleFullscreen()" title="Fullscreen" class="p-1.5 rounded-lg hover:bg-sky-500/15 transition opacity-80 hover:opacity-100">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN VIEWPORT -->
+  <main class="relative flex-1 w-full overflow-hidden">
+
+    <!-- HOME LAUNCHER DASHBOARD -->
+    <section id="homeView" class="absolute inset-0 overflow-y-auto p-3 sm:p-6 pb-16">
+      <div class="max-w-6xl mx-auto space-y-5">
+        <!-- Hero & Search -->
+        <div class="card-surface rounded-3xl p-4 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight flex items-center gap-2">
+              <span class="inline-flex w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-500 items-center justify-center text-white text-sm shadow">🚀</span>
+              AppShell Browser
+            </h1>
+            <p class="text-xs sm:text-sm opacity-70 mt-1">Your lightweight mini-browser launcher for Web URLs &amp; offline HTML apps.</p>
+          </div>
+          <div class="flex items-center gap-2 w-full md:w-auto">
+            <div class="relative flex-1 md:w-64">
+              <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+              <input id="searchInput" type="text" placeholder="Search apps..." oninput="renderApps()"
+                class="w-full pl-9 pr-3 py-2 rounded-xl bg-black/15 dark:bg-slate-900/80 border border-current/15 text-xs sm:text-sm focus:outline-none focus:border-sky-400" />
+            </div>
+            <button onclick="openAppModal()" class="shrink-0 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm transition shadow-lg shadow-sky-500/20">
+              + Add App
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="categoryBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+        <!-- Responsive App Grid -->
+        <div id="appGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4"></div>
+      </div>
+    </section>
+
+    <!-- IFRAME CONTAINER (All open apps live here to preserve state) -->
+    <div id="iframeStage" class="absolute inset-0 hidden bg-white"></div>
+  </main>
+
+  <!-- ADD / EDIT APP MODAL -->
+  <div id="appModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-4">
+    <div class="card-surface w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 id="modalTitle" class="text-lg font-bold">Add New App</h2>
+        <button onclick="closeAppModal()" class="p-1.5 rounded-lg hover:bg-white/10 opacity-70 hover:opacity-100">✕</button>
+      </div>
+
+      <!-- Icon Live Preview -->
+      <div class="flex items-center gap-4">
+        <div id="iconPreview" class="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-extrabold text-white shadow-lg shrink-0 bg-gradient-to-br from-sky-500 to-indigo-600">
+          ⚡
+        </div>
+        <div class="flex-1 space-y-2">
+          <div class="flex gap-1.5 text-xs">
+            <button type="button" id="modeEmojiBtn" onclick="setIconMode('emoji')" class="flex-1 py-1.5 rounded-lg font-semibold bg-sky-500 text-slate-950">Emoji</button>
+            <button type="button" id="modeBadgeBtn" onclick="setIconMode('badge')" class="flex-1 py-1.5 rounded-lg font-semibold bg-white/10">Color Badge</button>
+          </div>
+          <div id="emojiControls" class="flex gap-2">
+            <input id="appEmoji" type="text" maxlength="4" value="⚡" oninput="updateIconPreview()"
+              class="w-full px-3 py-1.5 rounded-xl bg-black/15 dark:bg-slate-900 border border-current/15 text-sm text-center" />
+          </div>
+          <div id="badgeControls" class="hidden space-y-1.5">
+            <div class="flex gap-2">
+              <input id="appInitials" type="text" maxlength="2" value="AS" placeholder="AB" oninput="updateIconPreview()"
+                class="w-16 px-2 py-1 rounded-lg bg-black/15 dark:bg-slate-900 border border-current/15 text-xs text-center uppercase" />
+              <input id="appColor1" type="color" value="#0ea5e9" oninput="updateIconPreview()" class="flex-1 h-7 rounded cursor-pointer bg-transparent" />
+              <input id="appColor2" type="color" value="#6366f1" oninput="updateIconPreview()" class="flex-1 h-7 rounded cursor-pointer bg-transparent" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- App Name -->
+      <div>
+        <label class="block text-xs font-medium opacity-80 mb-1">App Name</label>
+        <input id="appName" type="text" placeholder="e.g., My Image Compressor"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-black/15 dark:bg-slate-900 border border-current/15 text-sm focus:outline-none focus:border-sky-400" />
+      </div>
+
+      <!-- Category -->
+      <div>
+        <label class="block text-xs font-medium opacity-80 mb-1">Category</label>
+        <select id="appCategory" class="w-full px-3.5 py-2.5 rounded-xl bg-black/15 dark:bg-slate-900 border border-current/15 text-sm focus:outline-none focus:border-sky-400">
+          <option value="Offline">Offline</option>
+          <option value="AI Tools">AI Tools</option>
+          <option value="Productivity">Productivity</option>
+          <option value="Custom">Custom</option>
+        </select>
+      </div>
+
+      <!-- Launch Type -->
+      <div>
+        <label class="block text-xs font-medium opacity-80 mb-1">Launch Type</label>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button type="button" id="typeUrlBtn" onclick="setLaunchType('url')" class="py-2 rounded-xl font-semibold bg-sky-500 text-slate-950">Web URL</button>
+          <button type="button" id="typeFileBtn" onclick="setLaunchType('html')" class="py-2 rounded-xl font-semibold bg-white/10">Local HTML File</button>
+        </div>
+      </div>
+
+      <!-- URL Input -->
+      <div id="urlGroup">
+        <label class="block text-xs font-medium opacity-80 mb-1">Web URL (https://...)</label>
+        <input id="appUrl" type="url" placeholder="https://example.com"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-black/15 dark:bg-slate-900 border border-current/15 text-sm focus:outline-none focus:border-sky-400" />
+      </div>
+
+      <!-- Local HTML File Picker -->
+      <div id="fileGroup" class="hidden space-y-1.5">
+        <label class="block text-xs font-medium opacity-80">Choose local .html file (works offline)</label>
+        <input id="appFileInput" type="file" accept=".html,.htm" onchange="handleHtmlUpload(this)"
+          class="block w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-sky-500 file:text-slate-950 file:font-semibold hover:file:bg-sky-400" />
+        <div id="fileStatus" class="text-[11px] opacity-70">No file selected yet.</div>
+      </div>
+
+      <!-- Modal Actions -->
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeAppModal()" class="px-4 py-2 rounded-xl text-xs font-medium hover:bg-white/10">Cancel</button>
+        <button onclick="saveApp()" class="px-5 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow-lg">Save App</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div id="toastMsg" class="px-4 py-2 rounded-2xl bg-slate-900/95 text-white border border-sky-400/40 text-xs font-medium shadow-2xl">Saved!</div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATE & STORAGE
+    // =========================================================================
+    const STORAGE_KEY = 'appshell_browser_apps_v1';
+    const THEME_KEY = 'appshell_browser_theme';
+    const CATEGORIES = ['All', 'Offline', 'AI Tools', 'Productivity', 'Custom'];
+
+    const STARTER_APPS = [
+      {
+        id: 'starter-notes',
+        name: 'Quick Notepad',
+        category: 'Offline',
+        type: 'html',
+        iconMode: 'emoji',
+        emoji: '📝',
+        color1: '#f59e0b',
+        color2: '#ef4444',
+        initials: 'NP',
+        url: '',
+        html: `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:18px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}h2{margin:0 0 10px;font-size:18px}textarea{width:100%;height:78vh;box-sizing:border-box;background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:14px;font-size:15px;outline:none;resize:none}</style></head><body><h2>Quick Offline Notepad</h2><textarea id="n" placeholder="Type notes here (auto-saved)..."></textarea><script>const el=document.getElementById('n');el.value=localStorage.getItem('as_note')||'';el.oninput=()=>localStorage.setItem('as_note',el.value);<\/script></body></html>`
+      },
+      {
+        id: 'starter-calc',
+        name: 'Calculator',
+        category: 'Offline',
+        type: 'html',
+        iconMode: 'badge',
+        emoji: '🧮',
+        color1: '#10b981',
+        color2: '#06b6d4',
+        initials: 'CL',
+        url: '',
+        html: `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#0f172a;font-family:system-ui,sans-serif}.box{width:280px;background:#1e293b;padding:16px;border-radius:20px}input{width:100%;box-sizing:border-box;font-size:26px;text-align:right;padding:12px;border-radius:12px;border:0;background:#0f172a;color:#fff;margin-bottom:12px}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}button{padding:14px;font-size:18px;border:0;border-radius:12px;background:#334155;color:#fff;cursor:pointer}.eq{background:#38bdf8;color:#0f172a;font-weight:700}</style></head><body><div class="box"><input id="d" readonly><div class="g" id="k"></div></div><script>const keys='789/456*123-0.=+C';const d=document.getElementById('d');keys.split('').forEach(k=>{const b=document.createElement('button');b.textContent=k;if(k==='=')b.className='eq';b.onclick=()=>{if(k==='C')d.value='';else if(k==='='){try{d.value=Function('return '+d.value)()}catch{d.value='Err'}}else d.value+=k};document.getElementById('k').appendChild(b)});<\/script></body></html>`
+      },
+      {
+        id: 'starter-wiki',
+        name: 'Wikipedia',
+        category: 'Productivity',
+        type: 'url',
+        iconMode: 'emoji',
+        emoji: '🌐',
+        color1: '#3b82f6',
+        color2: '#6366f1',
+        initials: 'WK',
+        url: 'https://en.m.wikipedia.org',
+        html: ''
+      }
+    ];
+
+    let apps = [];
+    let openTabs = []; // array of app ids
+    let activeTab = 'home';
+    let selectedCategory = 'All';
+    let editingId = null;
+    let formIconMode = 'emoji';
+    let formLaunchType = 'url';
+    let uploadedHtml = '';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        apps = raw ? JSON.parse(raw) : [...STARTER_APPS];
+      } catch {
+        apps = [...STARTER_APPS];
+      }
+      const theme = localStorage.getItem(THEME_KEY) || 'dark';
+      applyTheme(theme);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(apps));
+      } catch (e) {
+        showToast('Storage full! Try a smaller HTML file.');
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      t.classList.remove('opacity-0', 'translate-y-3');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('opacity-0', 'translate-y-3'), 2300);
+    }
+
+    // =========================================================================
+    // THEME
+    // =========================================================================
+    function applyTheme(theme) {
+      const html = document.documentElement;
+      const body = document.body;
+      const sun = document.getElementById('iconSun');
+      const moon = document.getElementById('iconMoon');
+      if (theme === 'light') {
+        html.classList.remove('dark');
+        body.classList.remove('dark-bg');
+        body.classList.add('light-bg');
+        sun.classList.add('hidden');
+        moon.classList.remove('hidden');
+      } else {
+        html.classList.add('dark');
+        body.classList.add('dark-bg');
+        body.classList.remove('light-bg');
+        sun.classList.remove('hidden');
+        moon.classList.add('hidden');
+      }
+      localStorage.setItem(THEME_KEY, theme);
+    }
+    function toggleTheme() {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    }
+
+    // =========================================================================
+    // ICON RENDERER
+    // =========================================================================
+    function getIconHtml(app, sizeClass = 'w-12 h-12 text-2xl rounded-2xl') {
+      if (app.iconMode === 'badge') {
+        const c1 = app.color1 || '#0ea5e9';
+        const c2 = app.color2 || '#6366f1';
+        return `<div class="${sizeClass} flex items-center justify-center font-extrabold text-white shadow-md shrink-0" style="background:linear-gradient(135deg,${c1},${c2})">${(app.initials || 'AP').slice(0,2).toUpperCase()}</div>`;
+      }
+      return `<div class="${sizeClass} flex items-center justify-center shadow-md shrink-0 bg-gradient-to-br from-slate-700/80 to-slate-900/90">${app.emoji || '🚀'}</div>`;
+    }
+
+    // =========================================================================
+    // HOME LAUNCHER RENDERING
+    // =========================================================================
+    function renderCategories() {
+      document.getElementById('categoryBar').innerHTML = CATEGORIES.map(cat => {
+        const active = cat === selectedCategory;
+        return `<button onclick="selectedCategory='${cat}';renderCategories();renderApps();"
+          class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition border ${active ? 'bg-sky-500 text-slate-950 border-sky-400 shadow' : 'card-surface opacity-80 hover:opacity-100'}">
+          ${cat}
+        </button>`;
+      }).join('');
+    }
+
+    function renderApps() {
+      const q = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+      const filtered = apps.filter(a => {
+        const matchCat = selectedCategory === 'All' || a.category === selectedCategory;
+        const matchQ = !q || a.name.toLowerCase().includes(q) || a.category.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      const grid = document.getElementById('appGrid');
+      const cards = filtered.map(app => `
+        <div class="card-surface group relative rounded-2xl p-4 flex flex-col items-center text-center gap-2.5 hover:border-sky-400/50 hover:-translate-y-0.5 transition-all cursor-pointer" onclick="openApp('${app.id}')">
+          <!-- Quick Edit/Delete Menu -->
+          <div class="absolute top-2 right-2 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition">
+            <button onclick="event.stopPropagation();openAppModal('${app.id}')" title="Edit" class="w-6 h-6 rounded-lg bg-black/30 hover:bg-sky-500 hover:text-slate-950 text-[11px] flex items-center justify-center">✎</button>
+            <button onclick="event.stopPropagation();deleteApp('${app.id}')" title="Delete" class="w-6 h-6 rounded-lg bg-black/30 hover:bg-rose-500 text-[11px] flex items-center justify-center">✕</button>
+          </div>
+          ${getIconHtml(app, 'w-14 h-14 text-2xl rounded-2xl')}
+          <div class="w-full min-w-0">
+            <div class="font-semibold text-sm truncate">${escapeHtml(app.name)}</div>
+            <div class="text-[10px] opacity-65 mt-0.5 flex items-center justify-center gap-1">
+              <span>${app.category}</span>
+              <span>•</span>
+              <span>${app.type === 'html' ? 'Offline HTML' : 'Web'}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      const addCard = `
+        <button onclick="openAppModal()" class="card-surface rounded-2xl p-4 flex flex-col items-center justify-center gap-2 border-dashed border-sky-400/40 hover:border-sky-400 hover:bg-sky-500/10 transition min-h-[132px]">
+          <div class="w-12 h-12 rounded-2xl bg-sky-500/20 text-sky-400 flex items-center justify-center text-2xl font-bold">+</div>
+          <span class="text-xs font-semibold text-sky-400">Add App</span>
+        </button>`;
+
+      grid.innerHTML = cards + addCard;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    // =========================================================================
+    // TAB & IFRAME MANAGEMENT (KEPT ALIVE IN DOM)
+    // =========================================================================
+    function openApp(id) {
+      const app = apps.find(a => a.id === id);
+      if (!app) return;
+
+      if (!openTabs.includes(id)) {
+        openTabs.push(id);
+        const stage = document.getElementById('iframeStage');
+        const iframe = document.createElement('iframe');
+        iframe.id = `frame-${id}`;
+        iframe.className = 'w-full h-full border-0 hidden bg-white';
+        iframe.setAttribute('allowfullscreen', '');
+        if (app.type === 'html') {
+          iframe.srcdoc = app.html || '<p style="padding:20px;font-family:sans-serif">Empty HTML app.</p>';
+        } else {
+          iframe.src = app.url;
+        }
+        stage.appendChild(iframe);
+      }
+      switchTab(id);
+    }
+
+    function switchTab(id) {
+      activeTab = id;
+      const homeView = document.getElementById('homeView');
+      const stage = document.getElementById('iframeStage');
+      const addrText = document.getElementById('addressText');
+      const extBtn = document.getElementById('openExtBtn');
+
+      if (id === 'home') {
+        homeView.classList.remove('hidden');
+        stage.classList.add('hidden');
+        addrText.textContent = 'appshell://home';
+        extBtn.classList.add('opacity-50', 'pointer-events-none');
+      } else {
+        homeView.classList.add('hidden');
+        stage.classList.remove('hidden');
+        openTabs.forEach(tid => {
+          const f = document.getElementById(`frame-${tid}`);
+          if (f) f.classList.toggle('hidden', tid !== id);
+        });
+        const app = apps.find(a => a.id === id);
+        if (app) {
+          addrText.textContent = app.type === 'html' ? `local://${app.name}.html` : app.url;
+          if (app.type === 'url' && app.url) {
+            extBtn.classList.remove('opacity-50', 'pointer-events-none');
+          } else {
+            extBtn.classList.add('opacity-50', 'pointer-events-none');
+          }
+        }
+      }
+      renderTabBar();
+    }
+
+    function closeTab(id) {
+      const idx = openTabs.indexOf(id);
+      if (idx === -1) return;
+      openTabs.splice(idx, 1);
+      const f = document.getElementById(`frame-${id}`);
+      if (f) f.remove();
+      if (activeTab === id) {
+        switchTab(openTabs[idx - 1] || openTabs[idx] || 'home');
+      } else {
+        renderTabBar();
+      }
+    }
+
+    function renderTabBar() {
+      const homeBtn = document.getElementById('homeTabBtn');
+      homeBtn.classList.toggle('tab-active', activeTab === 'home');
+
+      document.getElementById('tabBar').innerHTML = openTabs.map(id => {
+        const app = apps.find(a => a.id === id);
+        if (!app) return '';
+        const isActive = activeTab === id;
+        const smallIcon = app.iconMode === 'badge'
+          ? `<span class="w-4 h-4 rounded text-[9px] font-bold text-white flex items-center justify-center shrink-0" style="background:linear-gradient(135deg,${app.color1},${app.color2})">${(app.initials||'A').slice(0,1)}</span>`
+          : `<span class="text-xs shrink-0">${app.emoji || '🚀'}</span>`;
+        return `
+          <div onclick="switchTab('${id}')" class="shrink-0 flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-xl text-xs font-medium cursor-pointer border transition ${isActive ? 'tab-active' : 'border-transparent bg-black/10 dark:bg-white/5 opacity-80 hover:opacity-100'}">
+            ${smallIcon}
+            <span class="max-w-[96px] truncate">${escapeHtml(app.name)}</span>
+            <button onclick="event.stopPropagation();closeTab('${id}')" class="ml-0.5 w-4 h-4 rounded hover:bg-white/20 flex items-center justify-center opacity-70 hover:opacity-100">×</button>
+          </div>`;
+      }).join('');
+    }
+
+    // Navigation Toolbar Controls
+    function navBack() {
+      if (activeTab === 'home') return;
+      const f = document.getElementById(`frame-${activeTab}`);
+      try { f.contentWindow.history.back(); } catch { switchTab('home'); }
+    }
+    function reloadActiveTab() {
+      if (activeTab === 'home') { renderApps(); showToast('Launcher refreshed'); return; }
+      const app = apps.find(a => a.id === activeTab);
+      const f = document.getElementById(`frame-${activeTab}`);
+      if (!app || !f) return;
+      if (app.type === 'html') f.srcdoc = app.html;
+      else f.src = app.url;
+      showToast('Reloaded');
+    }
+    function openExternal() {
+      const app = apps.find(a => a.id === activeTab);
+      if (app && app.type === 'url' && app.url) window.open(app.url, '_blank', 'noopener');
+    }
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    // =========================================================================
+    // ADD / EDIT / DELETE APP MODAL
+    // =========================================================================
+    function openAppModal(id = null) {
+      editingId = id;
+      uploadedHtml = '';
+      document.getElementById('appFileInput').value = '';
+      document.getElementById('fileStatus').textContent = 'No file selected yet.';
+
+      if (id) {
+        const app = apps.find(a => a.id === id);
+        if (!app) return;
+        document.getElementById('modalTitle').textContent = 'Edit App';
+        document.getElementById('appName').value = app.name;
+        document.getElementById('appCategory').value = app.category;
+        document.getElementById('appEmoji').value = app.emoji || '⚡';
+        document.getElementById('appInitials').value = app.initials || 'AP';
+        document.getElementById('appColor1').value = app.color1 || '#0ea5e9';
+        document.getElementById('appColor2').value = app.color2 || '#6366f1';
+        document.getElementById('appUrl').value = app.url || '';
+        uploadedHtml = app.html || '';
+        if (app.type === 'html' && uploadedHtml) {
+          document.getElementById('fileStatus').textContent = 'Saved local HTML loaded (upload new to replace).';
+        }
+        setIconMode(app.iconMode || 'emoji');
+        setLaunchType(app.type || 'url');
+      } else {
+        document.getElementById('modalTitle').textContent = 'Add New App';
+        document.getElementById('appName').value = '';
+        document.getElementById('appCategory').value = 'Offline';
+        document.getElementById('appEmoji').value = '⚡';
+        document.getElementById('appInitials').value = 'AS';
+        document.getElementById('appColor1').value = '#0ea5e9';
+        document.getElementById('appColor2').value = '#6366f1';
+        document.getElementById('appUrl').value = '';
+        setIconMode('emoji');
+        setLaunchType('url');
+      }
+      updateIconPreview();
+      const m = document.getElementById('appModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeAppModal() {
+      const m = document.getElementById('appModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function setIconMode(mode) {
+      formIconMode = mode;
+      document.getElementById('emojiControls').classList.toggle('hidden', mode !== 'emoji');
+      document.getElementById('badgeControls').classList.toggle('hidden', mode !== 'badge');
+      document.getElementById('modeEmojiBtn').className = mode === 'emoji' ? 'flex-1 py-1.5 rounded-lg font-semibold bg-sky-500 text-slate-950' : 'flex-1 py-1.5 rounded-lg font-semibold bg-white/10';
+      document.getElementById('modeBadgeBtn').className = mode === 'badge' ? 'flex-1 py-1.5 rounded-lg font-semibold bg-sky-500 text-slate-950' : 'flex-1 py-1.5 rounded-lg font-semibold bg-white/10';
+      updateIconPreview();
+    }
+
+    function setLaunchType(type) {
+      formLaunchType = type;
+      document.getElementById('urlGroup').classList.toggle('hidden', type !== 'url');
+      document.getElementById('fileGroup').classList.toggle('hidden', type !== 'html');
+      document.getElementById('typeUrlBtn').className = type === 'url' ? 'py-2 rounded-xl font-semibold bg-sky-500 text-slate-950' : 'py-2 rounded-xl font-semibold bg-white/10';
+      document.getElementById('typeFileBtn').className = type === 'html' ? 'py-2 rounded-xl font-semibold bg-sky-500 text-slate-950' : 'py-2 rounded-xl font-semibold bg-white/10';
+    }
+
+    function updateIconPreview() {
+      const p = document.getElementById('iconPreview');
+      if (formIconMode === 'emoji') {
+        p.style.background = 'linear-gradient(135deg,#334155,#0f172a)';
+        p.textContent = document.getElementById('appEmoji').value || '🚀';
+      } else {
+        const c1 = document.getElementById('appColor1').value;
+        const c2 = document.getElementById('appColor2').value;
+        p.style.background = `linear-gradient(135deg,${c1},${c2})`;
+        p.textContent = (document.getElementById('appInitials').value || 'AS').slice(0, 2).toUpperCase();
+      }
+    }
+
+    function handleHtmlUpload(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        uploadedHtml = e.target.result;
+        document.getElementById('fileStatus').textContent = `Loaded: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        if (!document.getElementById('appName').value.trim()) {
+          document.getElementById('appName').value = file.name.replace(/\.html?$/i, '');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function saveApp() {
+      const name = document.getElementById('appName').value.trim();
+      if (!name) { showToast('Please enter an app name'); return; }
+      const url = document.getElementById('appUrl').value.trim();
+      if (formLaunchType === 'url' && !url) { showToast('Please enter a valid URL'); return; }
+      if (formLaunchType === 'html' && !uploadedHtml) { showToast('Please select a local .html file'); return; }
+
+      const obj = {
+        id: editingId || ('app-' + Date.now()),
+        name,
+        category: document.getElementById('appCategory').value,
+        type: formLaunchType,
+        iconMode: formIconMode,
+        emoji: document.getElementById('appEmoji').value || '🚀',
+        initials: (document.getElementById('appInitials').value || 'AS').slice(0, 2).toUpperCase(),
+        color1: document.getElementById('appColor1').value,
+        color2: document.getElementById('appColor2').value,
+        url: formLaunchType === 'url' ? url : '',
+        html: formLaunchType === 'html' ? uploadedHtml : ''
+      };
+
+      if (editingId) {
+        const idx = apps.findIndex(a => a.id === editingId);
+        if (idx !== -1) apps[idx] = obj;
+        // Refresh open iframe if already opened
+        const f = document.getElementById(`frame-${editingId}`);
+        if (f) {
+          if (obj.type === 'html') f.srcdoc = obj.html;
+          else f.src = obj.url;
+        }
+      } else {
+        apps.push(obj);
+      }
+
+      saveState();
+      renderApps();
+      renderTabBar();
+      closeAppModal();
+      showToast(editingId ? 'App updated!' : 'App added!');
+    }
+
+    function deleteApp(id) {
+      apps = apps.filter(a => a.id !== id);
+      closeTab(id);
+      saveState();
+      renderApps();
+      showToast('App deleted');
+    }
+
+    // =========================================================================
+    // BOOT
+    // =========================================================================
+    loadState();
+    renderCategories();
+    renderApps();
+    renderTabBar();
+  </script>
+</body>
+</html>
