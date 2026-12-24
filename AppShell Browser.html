@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AppShell Browser</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & THEME (100% Vanilla CSS, Zero External Dependencies)
+       ========================================================================= */
+    :root {
+      --bg: #070d18;
+      --bg-glow: #13203d;
+      --surface: rgba(15, 23, 42, 0.94);
+      --surface-2: rgba(30, 41, 59, 0.88);
+      --surface-solid: #0f172a;
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --accent-ink: #020617;
+      --good: #10b981;
+      --warn: #f59e0b;
+      --danger: #fb7185;
+      --shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+      --radius: 15px;
+    }
+
+    html.light {
+      --bg: #f1f5f9;
+      --bg-glow: #e0f2fe;
+      --surface: rgba(255, 255, 255, 0.96);
+      --surface-2: rgba(241, 245, 249, 0.98);
+      --surface-solid: #ffffff;
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #0284c7;
+      --accent-2: #4f46e5;
+      --accent-ink: #ffffff;
+      --good: #059669;
+      --warn: #d97706;
+      --danger: #e11d48;
+      --shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, var(--bg-glow), var(--bg) 56%);
+      color: var(--text);
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      outline: none;
+      color: var(--text);
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      transition: transform 0.1s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* =========================================================================
+       SAFE-AREA, ANTI-CLIPPING FLEX-COLUMN SHELL
+       ========================================================================= */
+    .shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;   /* fallback */
+      height: 100dvh;  /* dynamic mobile viewport */
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-left: env(safe-area-inset-left, 0px);
+      padding-right: env(safe-area-inset-right, 0px);
+      overflow: hidden;
+    }
+
+    /* Compact Header — no awkward truncation */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .kb-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+      min-height: 34px;
+    }
+    .btn:hover { border-color: var(--accent); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-ink);
+      border: none;
+      font-weight: 800;
+    }
+
+    .btn-danger {
+      background: rgba(251, 113, 133, 0.14);
+      border-color: rgba(251, 113, 133, 0.45);
+      color: var(--danger);
+    }
+
+    .btn-good {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: var(--good);
+    }
+
+    .btn-warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: var(--warn);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      font-size: 14px;
+    }
+
+    /* Multi-Tab Bar */
+    .tabbar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .tabbar::-webkit-scrollbar { display: none; }
+
+    .tab-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      font-weight: 700;
+      max-width: 170px;
+      flex-shrink: 0;
+      color: var(--muted);
+    }
+    .tab-pill.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+
+    .tab-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tab-close {
+      font-size: 11px;
+      padding: 1px 4px;
+      border-radius: 5px;
+      color: inherit;
+      opacity: 0.8;
+    }
+    .tab-close:hover { opacity: 1; background: rgba(0, 0, 0, 0.18); }
+
+    /* Active Tab Toolbar */
+    .navbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      background: var(--surface-solid);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .url-display {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 9px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Notice bar for external URL tabs */
+    .url-notice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: rgba(245, 158, 11, 0.12);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+      font-size: 0.72rem;
+      color: var(--warn);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* Main Viewport — strict flex: 1; min-height: 0 to prevent clipping */
+    .viewport {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Home Dashboard */
+    .home-view {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .home-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 160px;
+      padding: 9px 12px;
+      border-radius: 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+    .search-box:focus { border-color: var(--accent); }
+
+    .chips {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .chip.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .app-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 10px;
+    }
+
+    .app-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: var(--shadow);
+    }
+    .app-card.locked { border-color: rgba(245, 158, 11, 0.5); }
+
+    .app-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .app-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .badges-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    .badge {
+      font-size: 0.6rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .badge.lock-badge {
+      color: var(--warn);
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .app-info { cursor: pointer; min-width: 0; }
+    .app-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .app-cat { font-size: 0.7rem; color: var(--muted); margin-top: 1px; }
+
+    .app-open-btn {
+      width: 100%;
+      padding: 7px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-ink);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .app-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .card-btn {
+      flex: 1;
+      padding: 6px 5px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.68rem;
+      font-weight: 700;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-btn:hover { border-color: var(--accent); }
+
+    /* Hold-to-Delete 2-second Visual Progress Fill */
+    .hold-btn {
+      color: var(--danger);
+      border-color: rgba(251, 113, 133, 0.35);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .hold-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 0%;
+      background: rgba(251, 113, 133, 0.36);
+      transition: width 0s linear;
+      z-index: 0;
+    }
+    .hold-btn.holding::before {
+      width: 100%;
+      transition: width 2s linear;
+    }
+    .hold-btn span { position: relative; z-index: 1; }
+
+    /* Iframe Wrapper — strict flex: 1; min-height: 0 */
+    .frame-container {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .frame-container iframe {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    /* Fullscreen Mode */
+    body.fullscreen-mode .header,
+    body.fullscreen-mode .tabbar {
+      display: none !important;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.74);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      z-index: 60;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 470px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h2 { font-size: 0.98rem; font-weight: 800; }
+
+    .method-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+    }
+    .method-tab {
+      padding: 7px 5px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .method-tab.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-ink);
+    }
+
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.71rem; font-weight: 700; color: var(--muted); }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+    .field textarea {
+      min-height: 120px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+    }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .trash-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .hidden { display: none !important; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      opacity: 0;
+      pointer-events: none;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 480px) {
+      .app-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+
+    <!-- COMPACT HEADER -->
+    <header class="header">
+      <div class="brand">
+        <div class="logo">🧭</div>
+        <span class="brand-title">AppShell</span>
+        <span id="kbBadge" class="kb-badge">0 KB</span>
+      </div>
+
+      <div class="header-actions">
+        <button id="openAddBtn" class="btn btn-primary" type="button">+ Add</button>
+        <button id="openTrashBtn" class="btn" type="button" title="Trash Bin">🗑️ <span id="trashBadge">0</span></button>
+        <button id="openSettingsBtn" class="btn icon-btn" type="button" title="Settings & Backup">⚙️</button>
+        <button id="themeBtn" class="btn icon-btn" type="button" title="Dark/Light Mode">☀️</button>
+      </div>
+    </header>
+
+    <!-- MULTI-TAB BAR -->
+    <nav id="tabBar" class="tabbar" aria-label="Open tabs"></nav>
+
+    <!-- ACTIVE TAB BROWSER CONTROLS -->
+    <div id="navBar" class="navbar hidden">
+      <button id="navHomeBtn" class="btn icon-btn" type="button" title="Home">🏠</button>
+      <button id="navReloadBtn" class="btn icon-btn" type="button" title="Reload">↻</button>
+      <div id="urlDisplay" class="url-display">appshell://home</div>
+      <a id="navExternalBtn" class="btn btn-warn hidden" href="#" target="_blank" rel="noopener noreferrer" title="Open Externally">↗ Open</a>
+      <button id="navPinBtn" class="btn icon-btn" type="button" title="Pin/Unpin Tab">📌</button>
+      <button id="navFullBtn" class="btn icon-btn" type="button" title="Fullscreen">⛶</button>
+      <button id="navCloseBtn" class="btn icon-btn btn-danger" type="button" title="Close Tab">✕</button>
+    </div>
+
+    <!-- URL TAB FALLBACK NOTICE BAR -->
+    <div id="urlNotice" class="url-notice hidden">
+      <span>Site blocked in frame? Tap <strong>↗ Open</strong> to launch externally.</span>
+      <a id="urlNoticeLink" class="btn btn-warn" href="#" target="_blank" rel="noopener noreferrer" style="min-height:26px; padding:3px 8px; font-size:0.68rem;">↗ Open</a>
+    </div>
+
+    <!-- MAIN VIEWPORT -->
+    <main class="viewport">
+      <!-- HOME DASHBOARD -->
+      <section id="homeView" class="home-view">
+        <div class="home-toolbar">
+          <input id="searchInput" class="search-box" type="search" placeholder="Search apps..." />
+          <div id="catChips" class="chips"></div>
+        </div>
+        <div id="appGrid" class="app-grid"></div>
+      </section>
+
+      <!-- SANDBOXED IFRAME VIEW -->
+      <section id="frameView" class="frame-container hidden">
+        <iframe id="appFrame" sandbox="allow-scripts allow-forms allow-popups allow-modals allow-same-origin"></iframe>
+      </section>
+    </main>
+  </div>
+
+  <!-- "+ ADD APP" MODAL (3 TABS: URL | UPLOAD .HTML | PASTE HTML) -->
+  <div id="addModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Add New App</h2>
+        <button id="closeAddBtn" class="btn icon-btn" type="button">✕</button>
+      </div>
+
+      <div class="method-tabs" role="tablist">
+        <button class="method-tab active" data-method="url" type="button">🔗 URL</button>
+        <button class="method-tab" data-method="upload" type="button">📂 Upload .html</button>
+        <button class="method-tab" data-method="paste" type="button">📋 Paste HTML</button>
+      </div>
+
+      <form id="addAppForm" style="display:flex; flex-direction:column; gap:10px;">
+        <div id="paneUrl" class="field">
+          <label for="inpUrl">Website / Web-App URL</label>
+          <input id="inpUrl" type="text" placeholder="https://example.com" />
+        </div>
+
+        <div id="paneUpload" class="field hidden">
+          <label for="inpFile">Choose a local .html / .htm file</label>
+          <input id="inpFile" type="file" accept=".html,.htm,text/html" />
+          <span id="uploadFileInfo" style="font-size:0.7rem; color:var(--muted);">No file selected</span>
+        </div>
+
+        <div id="panePaste" class="field hidden">
+          <label for="inpHtml">Paste Raw HTML / CSS / JS Code</label>
+          <textarea id="inpHtml" placeholder="<!DOCTYPE html><html>...</html>"></textarea>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="inpName">App Name *</label>
+            <input id="inpName" type="text" required placeholder="e.g. My App" />
+          </div>
+          <div class="field">
+            <label for="inpIcon">Icon / Emoji</label>
+            <input id="inpIcon" type="text" maxlength="4" value="⚡" />
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="inpCat">Category</label>
+            <select id="inpCat">
+              <option value="Utilities">Utilities</option>
+              <option value="AI Tools">AI Tools</option>
+              <option value="Games">Games</option>
+              <option value="Work">Work</option>
+              <option value="Social">Social</option>
+            </select>
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <label style="display:flex; align-items:center; gap:6px; padding:9px 2px; cursor:pointer;">
+              <input id="inpLock" type="checkbox" style="width:auto;" />
+              <span>🔒 Lock App</span>
+            </label>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:7px; justify-content:flex-end; padding-top:4px;">
+          <button id="cancelAddBtn" class="btn" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save App</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TRASH BIN MODAL -->
+  <div id="trashModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>🗑️ Trash Bin</h2>
+        <button id="closeTrashBtn" class="btn icon-btn" type="button">✕</button>
+      </div>
+      <div id="trashList" style="display:flex; flex-direction:column; gap:7px;"></div>
+      <div style="display:flex; justify-content:space-between; gap:8px; padding-top:4px;">
+        <button id="emptyTrashBtn" class="btn btn-danger" type="button">Empty Trash</button>
+        <button id="doneTrashBtn" class="btn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS & BACKUP MODAL -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>⚙️ Settings &amp; Backup</h2>
+        <button id="closeSettingsBtn" class="btn icon-btn" type="button">✕</button>
+      </div>
+
+      <div style="padding:10px 11px; border-radius:11px; background:var(--surface-2); border:1px solid var(--border); font-size:0.78rem;">
+        <div style="font-weight:800; margin-bottom:2px;">Storage Status</div>
+        <div id="settingsStorageDetail" style="color:var(--muted);">Calculating...</div>
+      </div>
+
+      <label class="toggle-row" style="cursor:pointer;">
+        <div>
+          <div>GZIP Compression</div>
+          <div style="font-size:0.68rem; color:var(--muted); font-weight:500;">Uses CompressionStream for compact offline HTML</div>
+        </div>
+        <input id="gzipToggle" type="checkbox" style="width:19px; height:19px;" />
+      </label>
+
+      <div style="display:flex; flex-direction:column; gap:7px;">
+        <button id="exportBtn" class="btn btn-primary" type="button" style="padding:10px;">💾 Export JSON Backup</button>
+        <button id="importBtn" class="btn" type="button" style="padding:10px;">📥 Import / Restore JSON Backup</button>
+        <input id="importFileInput" type="file" accept="application/json,.json" class="hidden" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast">Ready</div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & WORKING OFFLINE STARTER MINI-APPS
+    // =========================================================================
+    const KEY_META = 'appshell_meta_v4';
+    const KEY_TABS = 'appshell_tabs_v4';
+    const KEY_SETTINGS = 'appshell_settings_v4';
+    const IDB_NAME = 'AppShellBrowserDB_v4';
+    const IDB_STORE = 'htmlApps';
+    const CATEGORIES = ['All', 'Utilities', 'AI Tools', 'Games', 'Work', 'Social'];
+
+    const DEMO_QUICK_NOTES_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quick Notes</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 14px; background: #0f172a; color: #f8fafc; height: 100vh; display: flex; flex-direction: column; gap: 8px; }
+    h2 { font-size: 16px; margin: 0; }
+    textarea { flex: 1; width: 100%; border-radius: 12px; border: 1px solid #334155; background: #020617; color: #f8fafc; padding: 12px; font-size: 15px; outline: none; resize: none; }
+    textarea:focus { border-color: #38bdf8; }
+    small { color: #94a3b8; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h2>📝 Quick Notes</h2>
+  <textarea id="n" placeholder="Type your notes here... auto-saved offline!"></textarea>
+  <small id="s">Ready</small>
+  <script>
+    const k = 'appshell_quick_notes_v1';
+    const el = document.getElementById('n');
+    el.value = localStorage.getItem(k) || '';
+    el.addEventListener('input', () => {
+      localStorage.setItem(k, el.value);
+      document.getElementById('s').textContent = 'Saved at ' + new Date().toLocaleTimeString();
+    });
+  <\/script>
+</body>
+</html>`;
+
+    const DEMO_UNIT_CONVERTER_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unit Converter</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }
+    .card { max-width: 420px; margin: 0 auto; background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    h2 { margin: 0; font-size: 17px; }
+    label { font-size: 12px; color: #94a3b8; font-weight: 700; display: block; margin-bottom: 4px; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 15px; outline: none; }
+    input:focus, select:focus { border-color: #38bdf8; }
+    .out { padding: 14px; border-radius: 12px; background: #020617; border: 1px solid #38bdf8; font-size: 20px; font-weight: 800; color: #38bdf8; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>📐 Unit Converter</h2>
+    <div>
+      <label>Conversion Type</label>
+      <select id="mode">
+        <option value="km_mi">Kilometers → Miles</option>
+        <option value="mi_km">Miles → Kilometers</option>
+        <option value="c_f">Celsius (°C) → Fahrenheit (°F)</option>
+        <option value="f_c">Fahrenheit (°F) → Celsius (°C)</option>
+        <option value="kg_lb">Kilograms → Pounds</option>
+        <option value="lb_kg">Pounds → Kilograms</option>
+      </select>
+    </div>
+    <div>
+      <label>Enter Value</label>
+      <input id="val" type="number" value="10" step="any" />
+    </div>
+    <div id="out" class="out">6.21 mi</div>
+  </div>
+  <script>
+    const mode = document.getElementById('mode');
+    const val = document.getElementById('val');
+    const out = document.getElementById('out');
+    function calc() {
+      const v = parseFloat(val.value);
+      if (isNaN(v)) { out.textContent = '—'; return; }
+      const m = mode.value;
+      let res = 0, unit = '';
+      if (m === 'km_mi') { res = v * 0.621371; unit = 'mi'; }
+      else if (m === 'mi_km') { res = v / 0.621371; unit = 'km'; }
+      else if (m === 'c_f') { res = (v * 9/5) + 32; unit = '°F'; }
+      else if (m === 'f_c') { res = (v - 32) * 5/9; unit = '°C'; }
+      else if (m === 'kg_lb') { res = v * 2.20462; unit = 'lb'; }
+      else if (m === 'lb_kg') { res = v / 2.20462; unit = 'kg'; }
+      out.textContent = res.toFixed(2) + ' ' + unit;
+    }
+    mode.addEventListener('change', calc);
+    val.addEventListener('input', calc);
+    calc();
+  <\/script>
+</body>
+</html>`;
+
+    const DEFAULT_APPS = [
+      {
+        id: 'demo-quick-notes',
+        name: 'Quick Notes',
+        icon: '📝',
+        kind: 'html',
+        category: 'Utilities',
+        url: '',
+        locked: true,
+        size: DEMO_QUICK_NOTES_HTML.length
+      },
+      {
+        id: 'demo-unit-converter',
+        name: 'Unit Converter',
+        icon: '📐',
+        kind: 'html',
+        category: 'Utilities',
+        url: '',
+        locked: false,
+        size: DEMO_UNIT_CONVERTER_HTML.length
+      }
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    let settings = { theme: 'dark', gzip: true };
+    let state = {
+      apps: [],
+      trash: [],
+      tabs: [],
+      activeTabId: 'home',
+      filterCat: 'All',
+      search: ''
+    };
+
+    let addMethod = 'url'; // 'url' | 'upload' | 'paste'
+    let uploadedHtmlText = '';
+    let idb = null;
+    let idbReady = false;
+    const htmlFallback = new Map();
+    const blobUrls = new Map();
+    let holdTimer = null;
+
+    // =========================================================================
+    // OPTIONAL GZIP COMPRESSION
+    // =========================================================================
+    async function packHtml(text) {
+      const raw = new TextEncoder().encode(text || '');
+      if (settings.gzip && typeof CompressionStream !== 'undefined') {
+        try {
+          const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+          const buf = await new Response(stream).arrayBuffer();
+          return { compressed: true, data: new Uint8Array(buf), bytes: buf.byteLength };
+        } catch {}
+      }
+      return { compressed: false, data: raw, bytes: raw.length };
+    }
+
+    async function unpackHtml(rec) {
+      if (!rec) return '';
+      if (typeof rec === 'string') return rec;
+      if (rec.compressed && typeof DecompressionStream !== 'undefined') {
+        try {
+          const stream = new Blob([rec.data]).stream().pipeThrough(new DecompressionStream('gzip'));
+          return await new Response(stream).text();
+        } catch {}
+      }
+      return new TextDecoder().decode(rec.data);
+    }
+
+    // =========================================================================
+    // INDEXEDDB + LOCALSTORAGE FALLBACK
+    // =========================================================================
+    function initIDB() {
+      return new Promise(resolve => {
+        if (!('indexedDB' in window)) { idbReady = false; resolve(false); return; }
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = e => { idb = e.target.result; idbReady = true; resolve(true); };
+          req.onerror = () => { idbReady = false; resolve(false); };
+        } catch {
+          idbReady = false;
+          resolve(false);
+        }
+      });
+    }
+
+    async function saveHtml(id, htmlText) {
+      const packed = await packHtml(htmlText);
+      const record = { id, ...packed };
+      htmlFallback.set(id, htmlText);
+
+      if (!idbReady || !idb) {
+        try { localStorage.setItem('appshell_h_' + id, htmlText); } catch {}
+        return packed.bytes;
+      }
+      return new Promise(resolve => {
+        try {
+          const tx = idb.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(record);
+          tx.oncomplete = () => resolve(packed.bytes);
+          tx.onerror = () => resolve(packed.bytes);
+        } catch {
+          resolve(packed.bytes);
+        }
+      });
+    }
+
+    async function loadHtml(id) {
+      if (idbReady && idb) {
+        const rec = await new Promise(resolve => {
+          try {
+            const tx = idb.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(id);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch {
+            resolve(null);
+          }
+        });
+        if (rec) return await unpackHtml(rec);
+      }
+      if (htmlFallback.has(id)) return htmlFallback.get(id);
+      try { return localStorage.getItem('appshell_h_' + id) || ''; } catch { return ''; }
+    }
+
+    async function deleteHtmlPermanent(id) {
+      htmlFallback.delete(id);
+      try { localStorage.removeItem('appshell_h_' + id); } catch {}
+      if (!idbReady || !idb) return;
+      await new Promise(resolve => {
+        try {
+          const tx = idb.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+    }
+
+    function formatBytes(b) {
+      if (!b || b <= 0) return '0 B';
+      const u = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(u.length - 1, Math.floor(Math.log(b) / Math.log(1024)));
+      return `${(b / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+    }
+
+    async function updateStorageUI() {
+      let lsBytes = 0;
+      try {
+        lsBytes = new Blob([
+          localStorage.getItem(KEY_META) || '',
+          localStorage.getItem(KEY_TABS) || '',
+          localStorage.getItem(KEY_SETTINGS) || ''
+        ]).size;
+      } catch {}
+
+      let idbBytes = 0;
+      if (idbReady && idb) {
+        const rows = await new Promise(resolve => {
+          try {
+            const tx = idb.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => resolve([]);
+          } catch {
+            resolve([]);
+          }
+        });
+        rows.forEach(r => { idbBytes += r.bytes || 0; });
+      } else {
+        htmlFallback.forEach(v => { idbBytes += (v || '').length; });
+      }
+
+      const total = lsBytes + idbBytes;
+      document.getElementById('kbBadge').textContent = formatBytes(total);
+      document.getElementById('settingsStorageDetail').textContent =
+        `Total: ${formatBytes(total)} • Meta: ${formatBytes(lsBytes)} • HTML (${idbReady ? 'IndexedDB' : 'Fallback'}): ${formatBytes(idbBytes)} • GZIP: ${settings.gzip ? 'ON' : 'OFF'}`;
+    }
+
+    function saveMeta() {
+      try { localStorage.setItem(KEY_META, JSON.stringify({ apps: state.apps, trash: state.trash })); } catch {}
+      updateStorageUI();
+    }
+
+    function saveTabs() {
+      try { localStorage.setItem(KEY_TABS, JSON.stringify({ tabs: state.tabs, activeTabId: state.activeTabId })); } catch {}
+    }
+
+    function saveSettings() {
+      try { localStorage.setItem(KEY_SETTINGS, JSON.stringify(settings)); } catch {}
+      updateStorageUI();
+    }
+
+    // =========================================================================
+    // HELPERS & THEME
+    // =========================================================================
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function normalizeUrl(raw) {
+      let u = String(raw || '').trim();
+      if (!u) return '';
+      if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+      return u;
+    }
+
+    function applyTheme(t) {
+      const html = document.documentElement;
+      const btn = document.getElementById('themeBtn');
+      if (t === 'light') {
+        html.classList.add('light');
+        html.classList.remove('dark');
+        btn.textContent = '🌙';
+      } else {
+        html.classList.remove('light');
+        html.classList.add('dark');
+        btn.textContent = '☀️';
+      }
+      settings.theme = t;
+      saveSettings();
+    }
+
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      applyTheme(settings.theme === 'light' ? 'dark' : 'light');
+    });
+
+    // =========================================================================
+    // RENDER UI
+    // =========================================================================
+    function renderAll() {
+      renderChips();
+      renderAppGrid();
+      renderTabBar();
+      renderViewport();
+      document.getElementById('trashBadge').textContent = String(state.trash.length);
+      updateStorageUI();
+    }
+
+    function renderChips() {
+      const box = document.getElementById('catChips');
+      box.innerHTML = CATEGORIES.map(cat => `
+        <button type="button" class="chip ${state.filterCat === cat ? 'active' : ''}" data-cat="${cat}">${cat}</button>
+      `).join('');
+      box.querySelectorAll('.chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filterCat = btn.dataset.cat;
+          renderChips();
+          renderAppGrid();
+        });
+      });
+    }
+
+    function renderAppGrid() {
+      const grid = document.getElementById('appGrid');
+      const q = state.search.trim().toLowerCase();
+      const filtered = state.apps.filter(a => {
+        const catOk = state.filterCat === 'All' || a.category === state.filterCat;
+        const qOk = !q || a.name.toLowerCase().includes(q) || (a.category || '').toLowerCase().includes(q) || (a.url || '').toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:32px; color:var(--muted); font-size:0.84rem;">No apps match. Tap <strong>+ Add</strong> to add a URL or HTML app.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(a => `
+        <article class="app-card ${a.locked ? 'locked' : ''}">
+          <div class="app-card-top" onclick="openApp('${a.id}')">
+            <div class="app-icon">${escapeHtml(a.icon || '⚡')}</div>
+            <div class="badges-right">
+              <span class="badge">${a.kind === 'url' ? 'URL' : 'HTML'}</span>
+              ${a.locked ? '<span class="badge lock-badge">🔒 Locked</span>' : ''}
+            </div>
+          </div>
+
+          <div class="app-info" onclick="openApp('${a.id}')">
+            <div class="app-title">${escapeHtml(a.name)}</div>
+            <div class="app-cat">${escapeHtml(a.category || 'Utilities')}</div>
+          </div>
+
+          <button type="button" class="app-open-btn" onclick="openApp('${a.id}')">Open</button>
+
+          <div class="app-actions">
+            <button type="button" class="card-btn" onclick="toggleLock('${a.id}')">
+              ${a.locked ? '🔓 Unlock' : '🔒 Lock'}
+            </button>
+            <button type="button" class="card-btn hold-btn" data-hold-id="${a.id}"
+              title="${a.locked ? 'Unlock first to delete' : 'Hold 2 seconds to delete'}">
+              <span>${a.locked ? 'Safe' : 'Hold Del'}</span>
+            </button>
+          </div>
+        </article>
+      `).join('');
+
+      grid.querySelectorAll('.hold-btn').forEach(btn => {
+        const appId = btn.dataset.holdId;
+        const startHold = e => {
+          e.preventDefault();
+          const app = state.apps.find(x => x.id === appId);
+          if (!app) return;
+          if (app.locked) {
+            showToast('🔒 App is locked. Unlock first to delete.');
+            return;
+          }
+          btn.classList.add('holding');
+          clearTimeout(holdTimer);
+          holdTimer = setTimeout(() => {
+            btn.classList.remove('holding');
+            moveToTrash(appId);
+          }, 2000);
+        };
+        const cancelHold = () => {
+          btn.classList.remove('holding');
+          clearTimeout(holdTimer);
+        };
+        btn.addEventListener('mousedown', startHold);
+        btn.addEventListener('touchstart', startHold, { passive: false });
+        ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(ev => {
+          btn.addEventListener(ev, cancelHold);
+        });
+      });
+    }
+
+    function renderTabBar() {
+      const bar = document.getElementById('tabBar');
+      const ordered = [...state.tabs].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
+      const homePill = `
+        <button type="button" class="tab-pill ${state.activeTabId === 'home' ? 'active' : ''}" onclick="activateTab('home')">
+          <span>🏠</span><span class="tab-name">Home</span>
+        </button>
+      `;
+
+      const tabsHtml = ordered.map(t => `
+        <div class="tab-pill ${state.activeTabId === t.id ? 'active' : ''}" onclick="activateTab('${t.id}')">
+          <span>${t.pinned ? '📌' : escapeHtml(t.icon || '⚡')}</span>
+          <span class="tab-name">${escapeHtml(t.title)}</span>
+          <button type="button" class="tab-close" onclick="event.stopPropagation(); closeTab('${t.id}')" title="Close">✕</button>
+        </div>
+      `).join('');
+
+      bar.innerHTML = homePill + tabsHtml;
+    }
+
+    async function renderViewport() {
+      const homeView = document.getElementById('homeView');
+      const frameView = document.getElementById('frameView');
+      const navBar = document.getElementById('navBar');
+      const navExternalBtn = document.getElementById('navExternalBtn');
+      const urlNotice = document.getElementById('urlNotice');
+      const urlNoticeLink = document.getElementById('urlNoticeLink');
+      const frame = document.getElementById('appFrame');
+      const urlDisplay = document.getElementById('urlDisplay');
+      const pinBtn = document.getElementById('navPinBtn');
+
+      if (state.activeTabId === 'home') {
+        homeView.classList.remove('hidden');
+        frameView.classList.add('hidden');
+        navBar.classList.add('hidden');
+        urlNotice.classList.add('hidden');
+        document.body.classList.remove('fullscreen-mode');
+        return;
+      }
+
+      const tab = state.tabs.find(t => t.id === state.activeTabId);
+      if (!tab) {
+        state.activeTabId = 'home';
+        renderViewport();
+        return;
+      }
+
+      homeView.classList.add('hidden');
+      frameView.classList.remove('hidden');
+      navBar.classList.remove('hidden');
+      pinBtn.style.borderColor = tab.pinned ? 'var(--accent)' : '';
+
+      const app = state.apps.find(a => a.id === tab.appId);
+      if (!app) {
+        urlDisplay.textContent = 'App unavailable';
+        navExternalBtn.classList.add('hidden');
+        urlNotice.classList.add('hidden');
+        frame.removeAttribute('src');
+        frame.srcdoc = '<body style="font-family:system-ui;padding:24px;">App is in Trash or deleted.</body>';
+        return;
+      }
+
+      if (app.kind === 'url') {
+        urlDisplay.textContent = app.url;
+        navExternalBtn.href = app.url;
+        navExternalBtn.classList.remove('hidden');
+        urlNoticeLink.href = app.url;
+        urlNotice.classList.remove('hidden');
+        frame.removeAttribute('srcdoc');
+        frame.src = app.url;
+      } else {
+        urlDisplay.textContent = `appshell://local/${app.name}`;
+        navExternalBtn.classList.add('hidden');
+        urlNotice.classList.add('hidden');
+        const code = await loadHtml(app.id);
+        const oldUrl = blobUrls.get(tab.id);
+        if (oldUrl) URL.revokeObjectURL(oldUrl);
+        try {
+          const blob = new Blob([code || '<body>Empty HTML</body>'], { type: 'text/html' });
+          const blobUrl = URL.createObjectURL(blob);
+          blobUrls.set(tab.id, blobUrl);
+          frame.removeAttribute('srcdoc');
+          frame.src = blobUrl;
+        } catch {
+          frame.removeAttribute('src');
+          frame.srcdoc = code || '<body>Empty HTML</body>';
+        }
+      }
+    }
+
+    // =========================================================================
+    // TAB & APP ACTIONS
+    // =========================================================================
+    window.openApp = function(appId) {
+      const app = state.apps.find(a => a.id === appId);
+      if (!app) return;
+      const existing = state.tabs.find(t => t.appId === appId);
+      if (existing) {
+        state.activeTabId = existing.id;
+      } else {
+        const newTab = {
+          id: 'tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          appId: app.id,
+          title: app.name,
+          icon: app.icon || '⚡',
+          pinned: false
+        };
+        state.tabs.push(newTab);
+        state.activeTabId = newTab.id;
+      }
+      saveTabs();
+      renderTabBar();
+      renderViewport();
+    };
+
+    window.activateTab = function(tabId) {
+      state.activeTabId = tabId;
+      saveTabs();
+      renderTabBar();
+      renderViewport();
+    };
+
+    window.closeTab = function(tabId) {
+      const u = blobUrls.get(tabId);
+      if (u) { URL.revokeObjectURL(u); blobUrls.delete(tabId); }
+      state.tabs = state.tabs.filter(t => t.id !== tabId);
+      if (state.activeTabId === tabId) {
+        state.activeTabId = state.tabs.length ? state.tabs[state.tabs.length - 1].id : 'home';
+      }
+      saveTabs();
+      renderTabBar();
+      renderViewport();
+    };
+
+    window.toggleLock = function(appId) {
+      const app = state.apps.find(a => a.id === appId);
+      if (!app) return;
+      app.locked = !app.locked;
+      saveMeta();
+      renderAppGrid();
+      showToast(app.locked ? '🔒 App locked' : '🔓 App unlocked');
+    };
+
+    function moveToTrash(appId) {
+      const idx = state.apps.findIndex(a => a.id === appId);
+      if (idx === -1) return;
+      const [removed] = state.apps.splice(idx, 1);
+      removed.deletedAt = new Date().toLocaleString();
+      state.trash.unshift(removed);
+
+      state.tabs.filter(t => t.appId === appId).forEach(t => closeTab(t.id));
+      saveMeta();
+      renderAll();
+      showToast('Moved to Trash Bin');
+    }
+
+    // Navbar controls
+    document.getElementById('navHomeBtn').addEventListener('click', () => activateTab('home'));
+    document.getElementById('navReloadBtn').addEventListener('click', () => { renderViewport(); showToast('Reloaded'); });
+    document.getElementById('navPinBtn').addEventListener('click', () => {
+      const tab = state.tabs.find(t => t.id === state.activeTabId);
+      if (!tab) return;
+      tab.pinned = !tab.pinned;
+      saveTabs();
+      renderTabBar();
+      renderViewport();
+      showToast(tab.pinned ? 'Tab pinned' : 'Tab unpinned');
+    });
+    document.getElementById('navFullBtn').addEventListener('click', () => document.body.classList.toggle('fullscreen-mode'));
+    document.getElementById('navCloseBtn').addEventListener('click', () => {
+      if (state.activeTabId !== 'home') closeTab(state.activeTabId);
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e => {
+      state.search = e.target.value;
+      renderAppGrid();
+    });
+
+    // =========================================================================
+    // "+ ADD APP" MODAL
+    // =========================================================================
+    const addModal = document.getElementById('addModal');
+
+    function setAddMethod(method) {
+      addMethod = method;
+      document.querySelectorAll('.method-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.method === method);
+      });
+      document.getElementById('paneUrl').classList.toggle('hidden', method !== 'url');
+      document.getElementById('paneUpload').classList.toggle('hidden', method !== 'upload');
+      document.getElementById('panePaste').classList.toggle('hidden', method !== 'paste');
+    }
+
+    document.querySelectorAll('.method-tab').forEach(btn => {
+      btn.addEventListener('click', () => setAddMethod(btn.dataset.method));
+    });
+
+    document.getElementById('openAddBtn').addEventListener('click', () => {
+      uploadedHtmlText = '';
+      document.getElementById('addAppForm').reset();
+      document.getElementById('inpIcon').value = '⚡';
+      document.getElementById('uploadFileInfo').textContent = 'No file selected';
+      setAddMethod('url');
+      addModal.classList.remove('hidden');
+    });
+
+    document.getElementById('closeAddBtn').addEventListener('click', () => addModal.classList.add('hidden'));
+    document.getElementById('cancelAddBtn').addEventListener('click', () => addModal.classList.add('hidden'));
+
+    document.getElementById('inpFile').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      uploadedHtmlText = await file.text();
+      document.getElementById('uploadFileInfo').textContent = `Loaded: ${file.name} (${formatBytes(file.size)})`;
+      if (!document.getElementById('inpName').value.trim()) {
+        document.getElementById('inpName').value = file.name.replace(/\.html?$/i, '');
+      }
+    });
+
+    document.getElementById('addAppForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = document.getElementById('inpName').value.trim();
+      if (!name) return;
+
+      const icon = document.getElementById('inpIcon').value.trim() || '⚡';
+      const category = document.getElementById('inpCat').value;
+      const locked = document.getElementById('inpLock').checked;
+      const id = 'app-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+
+      if (addMethod === 'url') {
+        const url = normalizeUrl(document.getElementById('inpUrl').value);
+        if (!url) { showToast('Please enter a valid URL'); return; }
+        state.apps.unshift({ id, name, icon, kind: 'url', category, url, locked, size: 0 });
+      } else {
+        const htmlCode = addMethod === 'upload' ? uploadedHtmlText : document.getElementById('inpHtml').value;
+        if (!htmlCode || !htmlCode.trim()) {
+          showToast(addMethod === 'upload' ? 'Please choose an .html file' : 'Please paste HTML code');
+          return;
+        }
+        const storedSize = await saveHtml(id, htmlCode);
+        state.apps.unshift({ id, name, icon, kind: 'html', category, url: '', locked, size: storedSize });
+      }
+
+      saveMeta();
+      addModal.classList.add('hidden');
+      renderAll();
+      showToast('App saved!');
+    });
+
+    // =========================================================================
+    // TRASH BIN MODAL
+    // =========================================================================
+    const trashModal = document.getElementById('trashModal');
+
+    function renderTrash() {
+      const box = document.getElementById('trashList');
+      if (!state.trash.length) {
+        box.innerHTML = `<div style="text-align:center; padding:18px; color:var(--muted); font-size:0.82rem;">Trash Bin is empty.</div>`;
+        return;
+      }
+      box.innerHTML = state.trash.map(t => `
+        <div class="trash-item">
+          <div style="min-width:0;">
+            <div style="font-size:0.84rem; font-weight:800; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(t.icon || '⚡')} ${escapeHtml(t.name)}</div>
+            <div style="font-size:0.68rem; color:var(--muted);">${t.kind.toUpperCase()} • ${escapeHtml(t.deletedAt || '')}</div>
+          </div>
+          <div style="display:flex; gap:5px; flex-shrink:0;">
+            <button type="button" class="btn btn-good" onclick="restoreApp('${t.id}')">Restore</button>
+            <button type="button" class="btn btn-danger" onclick="purgeApp('${t.id}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.restoreApp = function(id) {
+      const idx = state.trash.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const [item] = state.trash.splice(idx, 1);
+      delete item.deletedAt;
+      state.apps.unshift(item);
+      saveMeta();
+      renderTrash();
+      renderAll();
+      showToast('App restored!');
+    };
+
+    window.purgeApp = async function(id) {
+      state.trash = state.trash.filter(t => t.id !== id);
+      await deleteHtmlPermanent(id);
+      saveMeta();
+      renderTrash();
+      renderAll();
+      showToast('Permanently deleted');
+    };
+
+    document.getElementById('openTrashBtn').addEventListener('click', () => { renderTrash(); trashModal.classList.remove('hidden'); });
+    document.getElementById('closeTrashBtn').addEventListener('click', () => trashModal.classList.add('hidden'));
+    document.getElementById('doneTrashBtn').addEventListener('click', () => trashModal.classList.add('hidden'));
+    document.getElementById('emptyTrashBtn').addEventListener('click', async () => {
+      for (const t of state.trash) await deleteHtmlPermanent(t.id);
+      state.trash = [];
+      saveMeta();
+      renderTrash();
+      renderAll();
+      showToast('Trash emptied');
+    });
+
+    // =========================================================================
+    // SETTINGS & JSON BACKUP / RESTORE
+    // =========================================================================
+    const settingsModal = document.getElementById('settingsModal');
+    const gzipToggle = document.getElementById('gzipToggle');
+
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      gzipToggle.checked = Boolean(settings.gzip);
+      updateStorageUI();
+      settingsModal.classList.remove('hidden');
+    });
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+    gzipToggle.addEventListener('change', () => {
+      settings.gzip = gzipToggle.checked;
+      saveSettings();
+      showToast(settings.gzip ? 'GZIP Compression ON' : 'GZIP Compression OFF');
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', async () => {
+      const htmlData = {};
+      for (const a of [...state.apps, ...state.trash]) {
+        if (a.kind === 'html') htmlData[a.id] = await loadHtml(a.id);
+      }
+      const backup = {
+        app: 'AppShell Browser',
+        version: 4,
+        exportedAt: new Date().toISOString(),
+        settings,
+        apps: state.apps,
+        trash: state.trash,
+        htmlData
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `appshell-backup-${Date.now()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('JSON backup exported!');
+    });
+
+    const importFileInput = document.getElementById('importFileInput');
+    document.getElementById('importBtn').addEventListener('click', () => importFileInput.click());
+    importFileInput.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!Array.isArray(parsed.apps)) throw new Error('Invalid backup');
+        if (parsed.settings && typeof parsed.settings === 'object') {
+          settings = { ...settings, ...parsed.settings };
+          applyTheme(settings.theme || 'dark');
+          saveSettings();
+        }
+        state.apps = parsed.apps;
+        state.trash = Array.isArray(parsed.trash) ? parsed.trash : [];
+        if (parsed.htmlData && typeof parsed.htmlData === 'object') {
+          for (const [id, code] of Object.entries(parsed.htmlData)) {
+            await saveHtml(id, code);
+          }
+        }
+        saveMeta();
+        renderAll();
+        showToast('Backup restored!');
+      } catch {
+        showToast('Invalid JSON backup file');
+      }
+      importFileInput.value = '';
+    });
+
+    // =========================================================================
+    // BOOTSTRAP
+    // =========================================================================
+    async function boot() {
+      try {
+        const savedSettings = JSON.parse(localStorage.getItem(KEY_SETTINGS) || 'null');
+        if (savedSettings && typeof savedSettings === 'object') {
+          settings = { ...settings, ...savedSettings };
+        }
+      } catch {}
+
+      applyTheme(settings.theme || 'dark');
+      await initIDB();
+
+      try {
+        const rawMeta = localStorage.getItem(KEY_META);
+        if (rawMeta) {
+          const parsed = JSON.parse(rawMeta);
+          state.apps = Array.isArray(parsed.apps) ? parsed.apps : [];
+          state.trash = Array.isArray(parsed.trash) ? parsed.trash : [];
+        } else {
+          state.apps = structuredClone(DEFAULT_APPS);
+          await saveHtml('demo-quick-notes', DEMO_QUICK_NOTES_HTML);
+          await saveHtml('demo-unit-converter', DEMO_UNIT_CONVERTER_HTML);
+          saveMeta();
+        }
+      } catch {
+        state.apps = structuredClone(DEFAULT_APPS);
+        await saveHtml('demo-quick-notes', DEMO_QUICK_NOTES_HTML);
+        await saveHtml('demo-unit-converter', DEMO_UNIT_CONVERTER_HTML);
+      }
+
+      try {
+        const rawTabs = localStorage.getItem(KEY_TABS);
+        if (rawTabs) {
+          const parsedTabs = JSON.parse(rawTabs);
+          state.tabs = Array.isArray(parsedTabs.tabs) ? parsedTabs.tabs : [];
+          state.activeTabId = parsedTabs.activeTabId || 'home';
+        }
+      } catch {}
+
+      renderAll();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
